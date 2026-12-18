@@ -19,6 +19,8 @@ export async function saveTranslation(target: Target, operation: Operation, inpu
     .eq('kind', target.kind).eq('item_id', target.item_id).eq('locale', target.locale).single<Row>();
   const { data: row } = await read();
   const conflict = '원문이나 번역이 변경되었습니다. 새로고침 후 다시 확인해 주세요.';
+  const inactive = '활성화된 와인만 번역할 수 있습니다. 목록을 새로고침해 주세요.';
+  if (!row && target.kind === 'wines') return { error: inactive };
   if (!row || row.source_hash !== target.source_hash || row.revision !== target.revision) {
     return { error: conflict };
   }
@@ -44,6 +46,7 @@ export async function saveTranslation(target: Target, operation: Operation, inpu
     p_kind: row.kind, p_id: row.item_id, p_locale: row.locale, p_hash: row.source_hash,
     p_revision: row.revision, p_action: operation === 'generate' ? 'draft' : operation, p_content: content,
   });
+  if (error?.message === 'inactive_wine') return { error: inactive };
   if (error) return { error: error.message.includes('_changed') ? conflict : '번역 저장에 실패했습니다. 권한과 입력 내용을 확인해 주세요.' };
   let warning: string | undefined;
   if (operation === 'publish' || operation === 'unpublish') {

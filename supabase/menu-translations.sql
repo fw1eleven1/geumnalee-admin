@@ -46,7 +46,11 @@ create or replace view public.menu_translation_editor with (security_barrier=tru
     coalesce(t.published_hash=s.source_hash,false) as published_current
   from public.menu_translation_sources s cross join (values ('en'),('ja')) l(locale)
   left join public.menu_translations t using(kind,item_id,locale)
-  where exists (select 1 from public.admin_users where id=auth.uid() and role='admin');
+  where exists (select 1 from public.admin_users where id=auth.uid() and role='admin')
+    -- Public visibility can also come from a glass listing. Editing requires the wine itself to be active.
+    and (s.kind='tapas' or exists (
+      select 1 from public.wines w where w.id=s.item_id and w.is_active and not w.is_unused
+    ));
 revoke all on public.menu_translation_editor from public, anon, authenticated;
 grant select on public.menu_translation_editor to authenticated;
 
@@ -74,7 +78,8 @@ begin
   if p_kind='tapas' then
     perform 1 from public.tapas where id=p_id for update;
   elsif p_kind='wines' then
-    perform 1 from public.wines where id=p_id for update;
+    perform 1 from public.wines where id=p_id and is_active and not is_unused for update;
+    if not found then raise exception 'inactive_wine'; end if;
   else
     raise exception 'invalid_kind';
   end if;

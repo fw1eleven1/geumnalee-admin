@@ -5,14 +5,14 @@ import { useRef, useState } from 'react';
 import { Button } from '@/components/ui';
 import { Editor, Badge } from '@/components/translations/Editor';
 import { saveTranslation } from '@/actions/translations';
-import { locales, rowKey, status, versionKey, type Row } from '@/lib/translations/model';
+import { locales, rowKey, status, versionKey, type Kind, type Row } from '@/lib/translations/model';
 
 const filters = ['전체', '미번역', '검수 대기', '게시 중', '원문 변경'] as const;
 const inputClass = 'min-w-0 rounded-md border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800';
 
 export default function TranslationList({ rows, ai }: { rows: Row[]; ai: boolean }) {
   const [language, setLanguage] = useState('');
-  const [kind, setKind] = useState('');
+  const [kind, setKind] = useState<Kind>('tapas');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<string>('전체');
   const [open, setOpen] = useState('');
@@ -23,11 +23,11 @@ export default function TranslationList({ rows, ai }: { rows: Row[]; ai: boolean
   const [errors, setErrors] = useState<string[]>([]);
   const stop = useRef(false);
 
-  const items = rows.map(row => {
+  const eligible = rows.map(row => {
     const local = changes[rowKey(row)];
     return local && local.source_hash === row.source_hash && local.revision > row.revision ? local : row;
-  }).filter(row => row.visible && status(row) !== '번역 불필요'
-    && (!language || row.locale === language) && (!kind || row.kind === kind)
+  }).filter(row => row.visible && status(row) !== '번역 불필요');
+  const items = eligible.filter(row => row.kind === kind && (!language || row.locale === language)
     && (row.name + ' ' + row.label).toLowerCase().includes(query.trim().toLowerCase()));
   const shown = items.filter(row => filter === '전체' || status(row) === filter);
   const missing = shown.filter(row => status(row) === '미번역');
@@ -40,8 +40,17 @@ export default function TranslationList({ rows, ai }: { rows: Row[]; ai: boolean
     return true;
   }
 
+  function switchKind(next: Kind) {
+    if (next === kind || !switchRow()) return;
+    setKind(next);
+    setQuery('');
+    setFilter('전체');
+    setMessage('');
+    setErrors([]);
+  }
+
   async function batch() {
-    if (!window.confirm('필터에 맞는 미번역 ' + missing.length + '건을 AI로 번역할까요? API 비용이 발생합니다. 기존 번역은 유지하고 새 초안은 검수 후 게시합니다.')) return;
+    if (!window.confirm((kind === 'tapas' ? '메뉴' : '활성 와인') + ' 미번역 ' + missing.length + '건을 AI로 번역할까요? API 비용이 발생합니다. 기존 번역은 유지하고 새 초안은 검수 후 게시합니다.')) return;
     setOpen('');
     stop.current = false;
     setErrors([]);
@@ -72,6 +81,23 @@ export default function TranslationList({ rows, ai }: { rows: Row[]; ai: boolean
 
   return (
     <section className="space-y-4">
+      <div role="group" aria-label="번역 대상" className="flex gap-6 border-b border-gray-300">
+        {(['tapas', 'wines'] as const).map(key => {
+          const count = new Set(eligible.filter(row => row.kind === key).map(row => row.item_id)).size;
+          return <button type="button" key={key} aria-pressed={kind === key} disabled={!!progress}
+            onClick={() => switchKind(key)}
+            className={'flex items-center gap-2 border-b-2 px-2 py-3 font-semibold disabled:opacity-60 ' +
+              (kind === key ? 'border-gray-900 text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-900')}>
+            {key === 'tapas' ? '메뉴' : '와인'}
+            <span className="text-sm font-normal tabular-nums">{count}종</span>
+          </button>;
+        })}
+      </div>
+      <p className="text-sm text-gray-600">
+        {kind === 'tapas' ? '메뉴판에 표시되는 타파스만 번역합니다.' :
+          '와인 관리에서 ‘메뉴에 표시’를 켠 와인만 번역합니다. 미활용 와인과 글라스 전용 와인은 제외됩니다.'}
+        {' '}아래 건수는 언어별로 집계합니다.
+      </p>
       {!ai && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
         직접 입력과 게시는 가능합니다. AI 초안을 사용하려면 서버에 OPENAI_API_KEY를 설정하세요.
       </p>}
@@ -81,16 +107,13 @@ export default function TranslationList({ rows, ai }: { rows: Row[]; ai: boolean
             className={'rounded-full border px-4 py-2 text-sm ' + (filter === text ? 'border-gray-900 bg-gray-900 text-white' : 'bg-white text-gray-700')}
             onClick={() => switchRow() && setFilter(text)}>{text} <b className="ml-1 tabular-nums">{text === '전체' ? items.length : items.filter(row => status(row) === text).length}</b></button>)}
         </div>
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-[1fr_auto_auto_auto]">
-          <input className={inputClass + ' col-span-2 md:col-span-1'} type="search" placeholder="메뉴명 또는 와인 라벨명 검색"
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-[1fr_auto_auto]">
+          <input className={inputClass} type="search" placeholder={kind === 'tapas' ? '메뉴명 검색' : '와인 한글명 또는 라벨명 검색'}
             aria-label="검색" value={query} onChange={e => switchRow() && setQuery(e.target.value)} />
-          <select className={inputClass} aria-label="종류" value={kind} onChange={e => switchRow() && setKind(e.target.value)}>
-            <option value="">모든 메뉴</option><option value="tapas">타파스</option><option value="wines">와인</option>
-          </select>
           <select className={inputClass} aria-label="언어" value={language} onChange={e => switchRow() && setLanguage(e.target.value)}>
             <option value="">모든 언어</option><option value="en">English</option><option value="ja">日本語</option>
           </select>
-          <Button className="col-span-2 md:col-span-1" disabled={!ai || !missing.length || dirty} onClick={batch}>
+          <Button disabled={!ai || !missing.length || dirty} onClick={batch}>
             미번역 {missing.length}건 AI 초안 만들기
           </Button>
         </div>

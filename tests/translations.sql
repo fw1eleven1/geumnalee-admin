@@ -42,9 +42,28 @@ begin
   perform save_menu_translation(s.kind,s.item_id,s.locale,s.source_hash,1,'publish',content);
   perform save_menu_translation(s.kind,s.item_id,s.locale,s.source_hash,2,'draft','{"name":"Next","desc":""}');
   assert (select published->>'name'='Octopus' and not published?'secret' from menu_translation_public);
+  assert not exists (select from menu_translation_editor where kind='wines');
+end $$;
+reset role;
+update wines set is_active=true;
+set local role authenticated;
+do $$
+declare s menu_translation_editor%rowtype;
+begin
   select * into strict s from menu_translation_editor where kind='wines' and locale='ja';
   assert s.visible;
   perform save_menu_translation(s.kind,s.item_id,s.locale,s.source_hash,0,'publish','{"desc":"豊かな果実味"}');
+end $$;
+reset role;
+update wines set is_active=false;
+set local role authenticated;
+do $$
+begin
+  assert not exists (select from menu_translation_editor where kind='wines');
+  begin
+    perform save_menu_translation('wines','30000000-0000-4000-8000-000000000001','ja','stale',1,'draft','{}');
+    raise exception 'inactive wine accepted';
+  exception when others then assert sqlerrm='inactive_wine'; end;
 end $$;
 reset role;
 update tapas set price=30000;
@@ -58,12 +77,13 @@ begin
 end $$;
 reset role;
 update tapas set description='새로운 재료';
-update wines set is_unused=true;
+update wines set is_unused=true, is_active=true;
 set local role authenticated;
 do $$
 declare s menu_translation_editor%rowtype;
 begin
   assert not exists (select from menu_translation_public);
+  assert not exists (select from menu_translation_editor where kind='wines');
   select * into strict s from menu_translation_editor where kind='tapas' and locale='en';
   assert not s.draft_current and not s.published_current;
   begin
