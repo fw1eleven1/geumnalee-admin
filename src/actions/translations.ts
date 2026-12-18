@@ -19,10 +19,16 @@ export async function saveTranslation(target: Target, operation: Operation, inpu
     .eq('kind', target.kind).eq('item_id', target.item_id).eq('locale', target.locale).single<Row>();
   const { data: row } = await read();
   const conflict = '원문이나 번역이 변경되었습니다. 새로고침 후 다시 확인해 주세요.';
-  const inactive = '활성화된 와인만 번역할 수 있습니다. 목록을 새로고침해 주세요.';
-  if (!row && target.kind === 'wines') return { error: inactive };
+  const inactive = '비활성 와인은 초안만 작성할 수 있습니다. 활성화 후 게시해 주세요.';
   if (!row || row.source_hash !== target.source_hash || row.revision !== target.revision) {
     return { error: conflict };
+  }
+
+  if (row.kind === 'wines' && !row.wine_active) {
+    if (operation === 'publish') return { error: inactive };
+    if (operation === 'generate' && 'wine_active' in target && target.wine_active) {
+      return { error: '와인이 비활성화되어 건너뛰었습니다. 목록을 새로고침해 주세요.' };
+    }
   }
 
   let content: Content | null = null;

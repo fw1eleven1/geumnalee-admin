@@ -43,14 +43,13 @@ revoke all on public.menu_translation_sources from public, anon, authenticated;
 create or replace view public.menu_translation_editor with (security_barrier=true) as
   select s.*, l.locale, t.draft, t.published, t.published_at, coalesce(t.revision,0) as revision,
     coalesce(t.draft_hash=s.source_hash,false) as draft_current,
-    coalesce(t.published_hash=s.source_hash,false) as published_current
+    coalesce(t.published_hash=s.source_hash,false) as published_current,
+    coalesce(w.is_active and not w.is_unused,false) as wine_active,
+    coalesce(w.is_unused,false) as wine_unused
   from public.menu_translation_sources s cross join (values ('en'),('ja')) l(locale)
   left join public.menu_translations t using(kind,item_id,locale)
-  where exists (select 1 from public.admin_users where id=auth.uid() and role='admin')
-    -- Public visibility can also come from a glass listing. Editing requires the wine itself to be active.
-    and (s.kind='tapas' or exists (
-      select 1 from public.wines w where w.id=s.item_id and w.is_active and not w.is_unused
-    ));
+  left join public.wines w on s.kind='wines' and w.id=s.item_id
+  where exists (select 1 from public.admin_users where id=auth.uid() and role='admin');
 revoke all on public.menu_translation_editor from public, anon, authenticated;
 grant select on public.menu_translation_editor to authenticated;
 
@@ -78,7 +77,8 @@ begin
   if p_kind='tapas' then
     perform 1 from public.tapas where id=p_id for update;
   elsif p_kind='wines' then
-    perform 1 from public.wines where id=p_id and is_active and not is_unused for update;
+    perform 1 from public.wines where id=p_id
+      and (p_action in ('draft','unpublish') or (is_active and not is_unused)) for update;
     if not found then raise exception 'inactive_wine'; end if;
   else
     raise exception 'invalid_kind';

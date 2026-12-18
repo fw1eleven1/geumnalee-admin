@@ -296,7 +296,7 @@ export default function WineForm({ wine, mode }: WineFormProps) {
         <Button type="submit" disabled={loading} className="w-full sm:w-auto">
           {loading ? '저장 중...' : mode === 'create' ? '추가' : '저장'}
         </Button>
-        <Button type="submit" value="translate" variant="secondary" disabled={loading || !formData.is_active || formData.is_unused} className="w-full sm:w-auto">
+        <Button type="submit" value="translate" variant="secondary" disabled={loading} className="w-full sm:w-auto">
           저장 후 번역
         </Button>
       </div>

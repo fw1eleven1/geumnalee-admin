@@ -15,6 +15,8 @@ export type Row = Target & {
   name: string;
   label: string;
   visible: boolean;
+  wine_active: boolean;
+  wine_unused: boolean;
   source: Content;
   draft: Content | null;
   published: Content | null;
@@ -46,4 +48,16 @@ export function normalize(source: Content, input: Content, partial = false): Con
     result[key] = value.trim();
   }
   return Object.values(result).some(Boolean) ? result : null;
+}
+
+export type WineScope = 'active' | 'all';
+
+export function inScope(row: Row, scope: WineScope) {
+  return row.kind === 'tapas' ? row.visible : scope === 'all' || row.wine_active;
+}
+
+export function wineLabel(row: Row) {
+  if (row.wine_active) return '활성';
+  if (row.wine_unused) return '미활용';
+  return row.visible ? '글라스 전용' : '비활성';
 }

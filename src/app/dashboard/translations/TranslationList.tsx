@@ -5,14 +5,16 @@ import { useRef, useState } from 'react';
 import { Button } from '@/components/ui';
 import { Editor, Badge } from '@/components/translations/Editor';
 import { saveTranslation } from '@/actions/translations';
-import { locales, rowKey, status, versionKey, type Kind, type Row } from '@/lib/translations/model';
+import { inScope, wineLabel, type WineScope, locales, rowKey, status, versionKey, type Kind, type Row } from '@/lib/translations/model';
 
+const scopes = { active: '활성화 와인만', all: '전체 와인' };
 const filters = ['전체', '미번역', '검수 대기', '게시 중', '원문 변경'] as const;
 const inputClass = 'min-w-0 rounded-md border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800';
 
 export default function TranslationList({ rows, ai }: { rows: Row[]; ai: boolean }) {
   const [language, setLanguage] = useState('');
   const [kind, setKind] = useState<Kind>('tapas');
+  const [scope, setScope] = useState<WineScope>('active');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<string>('전체');
   const [open, setOpen] = useState('');
@@ -23,10 +25,11 @@ export default function TranslationList({ rows, ai }: { rows: Row[]; ai: boolean
   const [errors, setErrors] = useState<string[]>([]);
   const stop = useRef(false);
 
-  const eligible = rows.map(row => {
+  const current = rows.map(row => {
     const local = changes[rowKey(row)];
     return local && local.source_hash === row.source_hash && local.revision > row.revision ? local : row;
-  }).filter(row => row.visible && status(row) !== '번역 불필요');
+  });
+  const eligible = current.filter(row => inScope(row, scope));
   const items = eligible.filter(row => row.kind === kind && (!language || row.locale === language)
     && (row.name + ' ' + row.label).toLowerCase().includes(query.trim().toLowerCase()));
   const shown = items.filter(row => filter === '전체' || status(row) === filter);
@@ -40,8 +43,9 @@ export default function TranslationList({ rows, ai }: { rows: Row[]; ai: boolean
     return true;
   }
 
-  function switchKind(next: Kind) {
-    if (next === kind || !switchRow()) return;
+  function switchKind(next: Kind, nextScope = scope) {
+    if ((next === kind && nextScope === scope) || !switchRow()) return;
+    setScope(nextScope);
     setKind(next);
     setQuery('');
     setFilter('전체');
@@ -50,7 +54,13 @@ export default function TranslationList({ rows, ai }: { rows: Row[]; ai: boolean
   }
 
   async function batch() {
-    if (!window.confirm((kind === 'tapas' ? '메뉴' : '활성 와인') + ' 미번역 ' + missing.length + '건을 AI로 번역할까요? API 비용이 발생합니다. 기존 번역은 유지하고 새 초안은 검수 후 게시합니다.')) return;
+    const range = kind === 'tapas' ? '메뉴' : scopes[scope];
+    const counts = (['en', 'ja'] as const).map(locale => {
+      const count = missing.filter(row => row.locale === locale).length;
+      return count ? locales[locale] + ' ' + count + '건' : '';
+    }).filter(Boolean).join(' · ');
+    if (!window.confirm(range + (query.trim() ? ' 검색 결과' : '') + ' 미번역 ' + missing.length + '건의 AI 초안을 만들까요?\n' +
+      counts + '\nAPI 비용이 발생합니다. 기존 번역은 유지하며 초안은 자동 게시되지 않습니다.')) return;
     setOpen('');
     stop.current = false;
     setErrors([]);
@@ -93,9 +103,21 @@ export default function TranslationList({ rows, ai }: { rows: Row[]; ai: boolean
           </button>;
         })}
       </div>
+      {kind === 'wines' && <div role="group" aria-label="와인 범위" className="flex gap-2">
+        {(['active', 'all'] as const).map(key => {
+          const count = new Set(current.filter(row => row.kind === 'wines' && inScope(row, key)).map(row => row.item_id)).size;
+          return <button key={key} type="button" disabled={!!progress} aria-pressed={scope === key}
+            onClick={() => switchKind('wines', key)}
+            className={'rounded-md border px-3 py-2 text-sm font-medium disabled:opacity-60 ' +
+              (scope === key ? 'border-gray-900 bg-gray-900 text-white' : 'bg-white text-gray-700')}>
+            {scopes[key]} · {count}종
+          </button>;
+        })}
+      </div>}
       <p className="text-sm text-gray-600">
         {kind === 'tapas' ? '메뉴판에 표시되는 타파스만 번역합니다.' :
-          '와인 관리에서 ‘메뉴에 표시’를 켠 와인만 번역합니다. 미활용 와인과 글라스 전용 와인은 제외됩니다.'}
+          scope === 'active' ? '‘메뉴에 표시’를 켠 와인 중 미활용 와인은 제외합니다.' :
+          '비활성·글라스 전용·미활용 와인도 포함합니다. 새 번역은 활성화 후 게시할 수 있습니다.'}
         {' '}아래 건수는 언어별로 집계합니다.
       </p>
       {!ai && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -114,7 +136,7 @@ export default function TranslationList({ rows, ai }: { rows: Row[]; ai: boolean
             <option value="">모든 언어</option><option value="en">English</option><option value="ja">日本語</option>
           </select>
           <Button disabled={!ai || !missing.length || dirty} onClick={batch}>
-            미번역 {missing.length}건 AI 초안 만들기
+            {query.trim() ? '검색 결과 미번역' : '미번역 전체'} 초안 만들기 ({missing.length}건)
           </Button>
         </div>
       </fieldset>
@@ -134,7 +156,7 @@ export default function TranslationList({ rows, ai }: { rows: Row[]; ai: boolean
               <button type="button" disabled={!!progress} aria-expanded={expanded} onClick={() => switchRow(expanded ? '' : id)}
                 className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 py-4 text-left hover:bg-gray-50 md:grid-cols-[minmax(0,1fr)_100px_100px_24px] md:px-6">
                 <span className="min-w-0">
-                  <span className="block text-xs text-gray-500">{row.kind === 'wines' ? '와인' : '타파스'}<span className="md:hidden"> · {locales[row.locale]}</span></span>
+                  <span className="block text-xs text-gray-500">{row.kind === 'wines' ? '와인 · ' + wineLabel(row) : '타파스'}<span className="md:hidden"> · {locales[row.locale]}</span></span>
                   <span className="block break-words font-medium text-gray-900">{row.name}</span>
                   {row.label && <span className="text-sm text-gray-500">{row.label}</span>}
                 </span>

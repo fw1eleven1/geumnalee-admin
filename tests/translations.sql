@@ -42,7 +42,7 @@ begin
   perform save_menu_translation(s.kind,s.item_id,s.locale,s.source_hash,1,'publish',content);
   perform save_menu_translation(s.kind,s.item_id,s.locale,s.source_hash,2,'draft','{"name":"Next","desc":""}');
   assert (select published->>'name'='Octopus' and not published?'secret' from menu_translation_public);
-  assert not exists (select from menu_translation_editor where kind='wines');
+  assert (select count(*)=2 from menu_translation_editor where kind='wines' and visible and not wine_active);
 end $$;
 reset role;
 update wines set is_active=true;
@@ -58,11 +58,14 @@ reset role;
 update wines set is_active=false;
 set local role authenticated;
 do $$
+declare s menu_translation_editor%rowtype;
 begin
-  assert not exists (select from menu_translation_editor where kind='wines');
+  select * into strict s from menu_translation_editor where kind='wines' and locale='en';
+  assert not s.wine_active;
+  perform save_menu_translation(s.kind,s.item_id,s.locale,s.source_hash,0,'draft','{"desc":"Fruit"}');
   begin
-    perform save_menu_translation('wines','30000000-0000-4000-8000-000000000001','ja','stale',1,'draft','{}');
-    raise exception 'inactive wine accepted';
+    perform save_menu_translation(s.kind,s.item_id,s.locale,s.source_hash,1,'publish','{"desc":"Fruit"}');
+    raise exception 'inactive wine published';
   exception when others then assert sqlerrm='inactive_wine'; end;
 end $$;
 reset role;
@@ -83,7 +86,10 @@ do $$
 declare s menu_translation_editor%rowtype;
 begin
   assert not exists (select from menu_translation_public);
-  assert not exists (select from menu_translation_editor where kind='wines');
+  select * into strict s from menu_translation_editor where kind='wines' and locale='en';
+  assert s.wine_unused and not s.wine_active and s.draft_current;
+  perform save_menu_translation(s.kind,s.item_id,s.locale,s.source_hash,1,'draft','{"desc":"Fresh fruit"}');
+  assert not exists (select from menu_translation_public);
   select * into strict s from menu_translation_editor where kind='tapas' and locale='en';
   assert not s.draft_current and not s.published_current;
   begin

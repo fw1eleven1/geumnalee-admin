@@ -25,6 +25,7 @@ export function Editor({ row, ai, onUpdate, onDirty }: { row: Row; onDirty?: (di
   const keys = fieldKeys(row.source);
   const dirty = keys.some(k => (content[k] ?? '') !== (initial[k] ?? ''));
   const state = status(row);
+  const draftOnly = row.kind === 'wines' && !row.wine_active;
 
   async function run(op: Operation) {
     if (op === 'publish' && !window.confirm(locales[row.locale] + ' 번역의 재료와 표현을 검수하셨나요? 게시하면 공개 API에 반영됩니다.')) return;
@@ -52,6 +53,7 @@ export function Editor({ row, ai, onUpdate, onDirty }: { row: Row; onDirty?: (di
         {(state === '미번역' || state === '원문 변경') && ai &&
           <Button size="sm" variant="secondary" disabled={busy || dirty} onClick={() => run('generate')}>AI 초안 만들기</Button>}
       </div>
+      {draftOnly && <p className="text-sm text-amber-800">초안은 저장할 수 있습니다. 게시하려면 와인 관리에서 ‘메뉴에 표시’를 켜 주세요.</p>}
       {state === '원문 변경' && <p className="text-orange-800">원문이 변경되어 이전 번역은 공개되지 않습니다. 아래 내용을 다시 검수해 주세요.</p>}
       {row.published_current && row.draft && <p className="text-emerald-800">새 번역을 게시하기 전까지 기존 게시본을 유지합니다.</p>}
       {row.label && <p className="text-gray-600">라벨명 · {row.label}</p>}
@@ -75,7 +77,7 @@ export function Editor({ row, ai, onUpdate, onDirty }: { row: Row; onDirty?: (di
         {keys.map(key => <p key={key} className="mt-2 whitespace-pre-wrap break-words">{row.published?.[key]}</p>)}
       </details>}
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" disabled={busy || !normalize(row.source, content) || (state === '게시 중' && !dirty)} onClick={() => run('publish')}>검수 후 게시</Button>
+        <Button size="sm" disabled={draftOnly || busy || !normalize(row.source, content) || (state === '게시 중' && !dirty)} onClick={() => run('publish')}>검수 후 게시</Button>
         <Button size="sm" variant="secondary" disabled={busy || !dirty || !normalize(row.source, content, true)} onClick={() => run('draft')}>초안 저장</Button>
         {row.published_current && <Button size="sm" variant="ghost" className="text-red-700" disabled={busy || dirty} onClick={() => run('unpublish')}>게시 취소</Button>}
         {busy && <span role="status">처리 중…</span>}

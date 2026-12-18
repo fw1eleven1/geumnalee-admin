@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateDraft } from '../src/lib/translations/generate';
-import { normalize, status, type Row } from '../src/lib/translations/model';
+import { inScope, wineLabel, normalize, status, type Row } from '../src/lib/translations/model';
 import { addTranslations } from '../src/lib/translations/public';
 
 const row: Row = {
   item_id: 't1', kind: 'tapas', name: '문어', label: '', source: { name: '문어', desc: '감자' },
-  visible: true, source_hash: 'example', locale: 'ja', revision: 0, draft: null, published: null,
+  visible: true, wine_active: false, wine_unused: false, source_hash: 'example', locale: 'ja', revision: 0, draft: null, published: null,
   draft_current: false, published_current: false, published_at: null,
 };
 
@@ -69,4 +69,13 @@ test('nested wines prefer Japanese, fall back to approved English, then null', a
     { id: 'b', translation: { locale: 'en', desc: 'White' } },
     { id: 'c', translation: null },
   ]);
+});
+
+test('all wines includes glass-only, inactive and unused wines without adding hidden tapas', () => {
+  const wine = { ...row, kind: 'wines' as const };
+  const wines = [{ ...wine, wine_active: true }, wine, { ...wine, visible: false }, { ...wine, wine_unused: true }];
+  assert.deepEqual(wines.map(wineLabel), ['활성', '글라스 전용', '비활성', '미활용']);
+  assert.deepEqual(wines.filter(w => inScope(w, 'active')), [wines[0]]);
+  assert.deepEqual(wines.filter(w => inScope(w, 'all')), wines);
+  assert.equal(inScope({ ...row, visible: false }, 'all'), false);
 });

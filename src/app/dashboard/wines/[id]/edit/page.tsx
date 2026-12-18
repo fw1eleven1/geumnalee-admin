@@ -22,7 +22,6 @@ export default async function EditWinePage({ params }: PageProps) {
     notFound();
   }
 
-  const translatable = wine.is_active && !wine.is_unused;
   return (
     <div className="space-y-6">
       <div>
@@ -32,11 +31,9 @@ export default async function EditWinePage({ params }: PageProps) {
         </p>
       </div>
 
-      {translatable && <a href="#translations" className="inline-block text-sm font-medium text-gray-700 underline">영어 · 일본어 번역으로 이동 ↓</a>}
+      <a href="#translations" className="inline-block text-sm font-medium text-gray-700 underline">영어 · 일본어 번역으로 이동 ↓</a>
       <WineForm wine={wine} mode="edit" />
-      {translatable ? <TranslationSection kind="wines" id={params.id} /> : (
-        <p id="translations" className="text-sm text-gray-600">‘메뉴에 표시’를 켜고 저장하면 번역할 수 있습니다.</p>
-      )}
+      <TranslationSection kind="wines" id={params.id} />
     </div>
   );
 }
