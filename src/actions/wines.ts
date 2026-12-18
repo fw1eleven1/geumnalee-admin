@@ -10,7 +10,8 @@ import type { WineFormData, WineRatingInput } from '@/types';
 export async function createWine(
   formData: WineFormData,
   ratings: WineRatingInput[],
-  redirectUrl?: string
+  redirectUrl?: string,
+  translate = false
 ) {
   const supabase = createClient();
 
@@ -64,6 +65,7 @@ export async function createWine(
 
   revalidatePath('/dashboard/wines');
   revalidateMenuPages(); // menu 앱 캐시 갱신
+  if (translate) redirect(`/dashboard/wines/${wine.id}/edit#translations`);
   redirect(redirectUrl || '/dashboard/wines');
 }
 

@@ -1,3 +1,4 @@
+import { addTranslations } from '@/lib/translations/public';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
@@ -16,7 +17,7 @@ function getSupabaseClient() {
   );
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const supabase = getSupabaseClient();
 
   // 글라스 노출은 glass_wines.is_active 로 판단한다 (바틀 리스트에서 숨긴 와인도 글라스로 판매 가능)
@@ -61,6 +62,7 @@ export async function GET() {
       };
     });
 
+  await addTranslations(supabase, request, 'wines', transformedData, item => item.wine);
   return NextResponse.json(transformedData, { headers: CORS_HEADERS });
 }
 

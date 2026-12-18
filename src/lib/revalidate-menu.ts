@@ -19,6 +19,7 @@ export async function revalidateMenuPages(paths?: string[]) {
 
     const response = await fetch(`${MENU_APP_URL}/api/revalidate`, {
       method: 'POST',
+      signal: AbortSignal.timeout(5000),
       headers,
       body: JSON.stringify(body),
     });
@@ -26,9 +27,11 @@ export async function revalidateMenuPages(paths?: string[]) {
     if (!response.ok) {
       console.error('Failed to revalidate menu pages:', await response.text());
     }
+    return response.ok;
   } catch (error) {
     // menu 앱이 실행 중이 아닐 수 있으므로 에러 무시
     console.error('Failed to revalidate menu pages:', error);
+    return false;
   }
 }
 

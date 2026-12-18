@@ -7,10 +7,10 @@ import { deleteFromR2 } from '@/lib/cloudflare/r2';
 import { revalidateMenuPages } from '@/lib/revalidate-menu';
 import type { TapasFormData } from '@/types';
 
-export async function createTapas(formData: TapasFormData, redirectUrl?: string) {
+export async function createTapas(formData: TapasFormData, redirectUrl?: string, translate = false) {
   const supabase = createClient();
 
-  const { error } = await supabase
+  const { data: tapas, error } = await supabase
     .from('tapas')
     .insert({
       name: formData.name,
@@ -20,7 +20,7 @@ export async function createTapas(formData: TapasFormData, redirectUrl?: string)
       image_url: formData.image_url || null,
       is_active: formData.is_active,
       display_order: formData.display_order,
-    });
+    }).select('id').single();
 
   if (error) {
     throw new Error(error.message);
@@ -28,6 +28,7 @@ export async function createTapas(formData: TapasFormData, redirectUrl?: string)
 
   revalidatePath('/dashboard/tapas');
   revalidateMenuPages(); // menu 앱 캐시 갱신
+  if (translate) redirect(`/dashboard/tapas/${tapas.id}/edit#translations`);
   redirect(redirectUrl || '/dashboard/tapas');
 }
 

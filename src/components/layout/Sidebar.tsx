@@ -40,9 +40,18 @@ const navigation: NavItem[] = [
 			{ name: '사이드', href: '/dashboard/tapas?category=side', category: 'side' },
 		],
 	},
+	{ name: '번역 관리', href: '/dashboard/translations', icon: LanguageIcon },
 	{ name: '재고 관리', href: '/dashboard/inventory', icon: InventoryIcon },
 	{ name: '이 달의 와인', href: '/dashboard/monthly-wines', icon: StarIcon },
 ];
+
+function LanguageIcon({ className }: { className?: string }) {
+	return (
+		<svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" aria-hidden="true">
+			<path strokeLinecap="round" strokeLinejoin="round" d="M3 5h13M9 2v3m4 0C12 11 8 15 3 17M6 8c1 3 3 5 6 7m0 6 5-12 5 12m-8-4h6" />
+		</svg>
+	);
+}
 
 function GlassIcon({ className }: { className?: string }) {
 	return (
@@ -171,11 +180,11 @@ export default function Sidebar({ isOpen = true, onClose }: SidebarProps) {
 						</svg>
 					</button>
 				</div>
-				<nav className='flex flex-1 flex-col px-4 py-4'>
+				<nav className='flex flex-1 flex-col overflow-y-auto px-4 py-4'>
 					<ul className='space-y-1'>
 						{navigation.map((item) => {
 							const basePath = item.href.split('?')[0];
-							const isActive = pathname.startsWith(basePath);
+							const isActive = basePath === '/dashboard' ? pathname === basePath : pathname.startsWith(basePath);
 							const hasSubmenu = Boolean(item.submenu && item.submenu.length > 0);
 							const isExpanded = expandedMenu === item.name || (isActive && hasSubmenu);
 

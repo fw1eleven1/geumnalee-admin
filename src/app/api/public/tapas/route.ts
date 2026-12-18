@@ -1,3 +1,4 @@
+import { addTranslations } from '@/lib/translations/public';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
@@ -45,6 +46,7 @@ export async function GET(request: NextRequest) {
     category: tapas.category,
   }));
 
+  await addTranslations(supabase, request, 'tapas', transformedData, item => item);
   return NextResponse.json(transformedData, {
     headers: {
       'Access-Control-Allow-Origin': '*',

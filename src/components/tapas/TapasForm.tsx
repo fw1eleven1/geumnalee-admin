@@ -36,13 +36,14 @@ export default function TapasForm({ tapas, mode }: TapasFormProps) {
     setLoading(true);
     setError('');
 
+    const translate = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'translate';
     const redirectUrl = getRedirectUrl();
 
     try {
       if (mode === 'create') {
-        await createTapas(formData, redirectUrl);
+        await createTapas(formData, redirectUrl, translate);
       } else if (tapas) {
-        await updateTapas(tapas.id, formData, redirectUrl);
+        await updateTapas(tapas.id, formData, translate ? `/dashboard/tapas/${tapas.id}/edit#translations` : redirectUrl);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : '저장 중 오류가 발생했습니다.');
@@ -154,6 +155,9 @@ export default function TapasForm({ tapas, mode }: TapasFormProps) {
         </Button>
         <Button type="submit" disabled={loading} className="w-full sm:w-auto">
           {loading ? '저장 중...' : mode === 'create' ? '추가' : '저장'}
+        </Button>
+        <Button type="submit" value="translate" variant="secondary" disabled={loading} className="w-full sm:w-auto">
+          저장 후 번역
         </Button>
       </div>
     </form>

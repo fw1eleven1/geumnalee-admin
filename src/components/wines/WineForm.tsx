@@ -71,13 +71,14 @@ export default function WineForm({ wine, mode }: WineFormProps) {
     setLoading(true);
     setError('');
 
+    const translate = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'translate';
     const redirectUrl = getRedirectUrl();
 
     try {
       if (mode === 'create') {
-        await createWine(formData, ratings, redirectUrl);
+        await createWine(formData, ratings, redirectUrl, translate);
       } else if (wine) {
-        await updateWine(wine.id, formData, ratings, redirectUrl);
+        await updateWine(wine.id, formData, ratings, translate ? `/dashboard/wines/${wine.id}/edit#translations` : redirectUrl);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : '저장 중 오류가 발생했습니다.');
@@ -294,6 +295,9 @@ export default function WineForm({ wine, mode }: WineFormProps) {
         </Button>
         <Button type="submit" disabled={loading} className="w-full sm:w-auto">
           {loading ? '저장 중...' : mode === 'create' ? '추가' : '저장'}
+        </Button>
+        <Button type="submit" value="translate" variant="secondary" disabled={loading} className="w-full sm:w-auto">
+          저장 후 번역
         </Button>
       </div>
     </form>

@@ -1,3 +1,4 @@
+import { addTranslations } from '@/lib/translations/public';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
@@ -15,7 +16,7 @@ function calcDiscountedPrice(price: number, discountRate: number, roundDown100: 
   return roundDown100 ? Math.floor(discounted / 1000) * 1000 : discounted;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const supabase = getSupabaseClient();
 
   const { data, error } = await supabase
@@ -59,6 +60,7 @@ export async function GET() {
       };
     });
 
+  await addTranslations(supabase, request, 'wines', transformedData, item => item.wine);
   return NextResponse.json(transformedData, {
     headers: {
       'Access-Control-Allow-Origin': '*',

@@ -1,3 +1,4 @@
+import TranslationSection from '@/components/translations/TranslationSection';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { WineForm } from '@/components/wines';
@@ -30,7 +31,9 @@ export default async function EditWinePage({ params }: PageProps) {
         </p>
       </div>
 
+      <a href="#translations" className="inline-block text-sm font-medium text-gray-700 underline">영어 · 일본어 번역으로 이동 ↓</a>
       <WineForm wine={wine} mode="edit" />
+      <TranslationSection kind="wines" id={params.id} />
     </div>
   );
 }

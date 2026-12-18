@@ -1,3 +1,4 @@
+import TranslationSection from '@/components/translations/TranslationSection';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { TapasForm } from '@/components/tapas';
@@ -30,7 +31,9 @@ export default async function EditTapasPage({ params }: PageProps) {
         </p>
       </div>
 
+      <a href="#translations" className="inline-block text-sm font-medium text-gray-700 underline">영어 · 일본어 번역으로 이동 ↓</a>
       <TapasForm tapas={tapas} mode="edit" />
+      <TranslationSection kind="tapas" id={params.id} />
     </div>
   );
 }
